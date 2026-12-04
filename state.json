@@ -13,7 +13,7 @@
   ],
   "failures": {
     "DBS Sailing": 0,
-    "GV": 2,
+    "GV": 0,
     "Shaw": 0
   },
   "heartbeat": "2026-12-04",
@@ -31,6 +31,7 @@
     "gv:cinema:1395:GV Downtown East",
     "gv:cinema:1395:GV Funan",
     "gv:cinema:1395:GV Jurong Point",
+    "gv:cinema:1395:GV Katong",
     "gv:cinema:1395:GV Paya Lebar",
     "gv:cinema:1395:GV Suntec City",
     "gv:cinema:1395:GV Tampines",
@@ -40,6 +41,8 @@
     "gv:cinema:1471:GV VivoCity",
     "gv:cinema:1482:Gold Class Express, Bugis+",
     "gv:cinema:1482:Gold Class Express, Funan",
+    "gv:cinema:1482:Gold Class Grand, Great World",
+    "gv:cinema:1482:Gold Class Katong",
     "gv:cinema:1482:Gold Class Suntec City",
     "gv:cinema:1482:Gold Class VivoCity",
     "gv:cinema:1486:Deluxe Plus, Funan",
