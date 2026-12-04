@@ -13,7 +13,7 @@
   ],
   "failures": {
     "DBS Sailing": 0,
-    "GV": 2,
+    "GV": 0,
     "Shaw": 0
   },
   "heartbeat": "2026-12-04",
@@ -37,8 +37,12 @@
     "gv:date:1490:2026-12-17",
     "gv:date:7508:2026-12-16",
     "gv:date:7533:2026-12-16",
+    "gv:listed:1395",
     "gv:listed:1471",
+    "gv:listed:1482",
+    "gv:listed:1486",
     "gv:listed:1490",
+    "gv:listed:1491",
     "gv:listed:7508",
     "gv:listed:7533",
     "gv:sessions:1395",
