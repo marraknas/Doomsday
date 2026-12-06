@@ -1,5 +1,7 @@
 {
-  "alerted": [],
+  "alerted": [
+    "BookMyShow"
+  ],
   "dbs_now": [
     "December Registration"
   ],
@@ -12,11 +14,11 @@
     "Shaw"
   ],
   "failures": {
-    "BookMyShow": 1
+    "BookMyShow": 2
   },
   "heartbeat": "2026-12-06",
   "other_failures": {
-    "BookMyShow": 1
+    "BookMyShow": 2
   },
   "seen": [
     "gv:cinema:1395:GV Bedok",
