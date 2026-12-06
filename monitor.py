@@ -26,6 +26,8 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
+import rajini
+
 SGT = timezone(timedelta(hours=8))
 TEST_MODE = os.environ.get("TEST_MODE", "").lower() == "true"
 
@@ -59,7 +61,8 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 
 FAIL_ALERT_AFTER = 3          # consecutive failed runs before an error alert (~15 min)
 FAIL_ALERT_AFTER_SITE = {"GV": 6,   # other GV errors (e.g. GV changed its site): ~30 min
-                         "DBS Sailing": 6}
+                         "DBS Sailing": 6,
+                         "BookMyShow": 2}   # the Rajini watch is the priority: tell you after ~10 min
 # Since mid-Nov GV's firewall blocks GitHub's servers (403) for up to ~30 min at a time, in about half of all
 # checks, while the checks in between still get through. Blocks alone only alert when GV has not been
 # reachable at all for ~3 hours, which would mean GV is blocking GitHub for good.
@@ -71,7 +74,14 @@ def gv_blocked(e):
     return "403 Client Error" in str(e)
 
 
-SITES = ("Shaw", "GV", "DBS Sailing")
+# What this bot watches right now. Doomsday (Shaw + GV) and DBS Sailing are done (tickets bought / slots
+# booked); their code stays so they can be switched back on. Rajini = Annamalai / Sivaji / Kabali at
+# Rohini Koyambedu on 12 Dec (rajini.py).
+WATCH_DOOMSDAY = False
+WATCH_DBS = False
+WATCH_RAJINI = True
+SITES = tuple(s for s, on in (("Shaw", WATCH_DOOMSDAY), ("GV", WATCH_DOOMSDAY),
+                              ("DBS Sailing", WATCH_DBS), ("BookMyShow", WATCH_RAJINI)) if on)
 
 
 def alert_after(site):
@@ -708,6 +718,7 @@ def run():
     findings, ok_sites = {}, []
     shaw_ctx, gv_rows = None, []
     dbs_now = None            # registration links on the DBS sailing page, if that check worked
+    rj_findings, rj_ctx = {}, None   # Rajini watch (rajini.py), if that check worked
 
     for site in SITES:
         try:
@@ -715,6 +726,9 @@ def run():
                 f, shaw_ctx = check_shaw(make_session())
             elif site == "DBS Sailing":
                 f, dbs_now = {}, check_dbs(make_session())
+            elif site == "BookMyShow":
+                rj_findings, rj_ctx = rajini.check()
+                f = {}
             else:
                 try:
                     f, gv_rows = check_gv(make_session())
@@ -747,7 +761,9 @@ def run():
                             if mins >= 60 else f"⚠️ {site} is blocking the watcher (403) for ~{mins} min.")
                 else:
                     head = f"⚠️ {site} check failing ({failures[site]}x in a row):"
-                send_telegram(f"{head}\n<code>{str(e)[:300]}</code>")
+                tip = ("\nIf this keeps up, BookMyShow is blocking GitHub's servers: start the laptop backup "
+                       "(README → Laptop backup)." if site == "BookMyShow" else "")
+                send_telegram(f"{head}\n<code>{html.escape(str(e)[:300])}</code>{tip}")
                 if not TEST_MODE:
                     alerted.add(site)
 
@@ -766,6 +782,19 @@ def run():
     def is_imax(k):
         return k.startswith("shaw:imaxdate:") or (k.startswith("shaw:") and key_code(k) in imax_codes)
 
+    if TEST_MODE and WATCH_RAJINI:
+        if rj_ctx is not None:
+            send_telegram("🧪 <b>TEST RUN — Rajini watch</b>\nBookMyShow is readable from GitHub ✅\n"
+                          f"{html.escape(rajini.status_line(rj_ctx))}\n"
+                          f"Real alerts go to {len(dbs_chat_ids())} chat(s) (CARNIVAL_CHAT_ID).",
+                          markup={"inline_keyboard": [[{"text": "Rohini on BookMyShow", "url": rajini.VENUE_URL}]]})
+        else:
+            send_telegram("🧪 <b>TEST RUN — Rajini watch</b>\n❌ GitHub couldn't read BookMyShow (see the error "
+                          "above). Start the laptop backup so the 12 Dec shows are still caught (README → Laptop backup).")
+    if TEST_MODE and not WATCH_DOOMSDAY:
+        if dbs_now is not None:
+            send_dbs_alert([], dbs_now, test=True)
+        return
     if TEST_MODE:
         send_alert("test", findings, new_keys, shaw_ctx, gv_rows)
         if imax_codes:
@@ -811,13 +840,36 @@ def run():
             traceback.print_exc()
         state["dbs_now"] = [t for t, h in dbs_now]
 
+    if rj_ctx is not None:
+        rj_seen = set(state.get("rajini_seen", []))
+        new_rj = [k for k in rj_findings if k not in rj_seen]
+        msgs = rajini.messages(new_rj, rj_findings, rj_ctx)
+        delivered = not msgs
+        for text, kb in msgs:
+            try:
+                send_telegram(text, chats=dbs_chat_ids(), markup={"inline_keyboard": kb})
+                delivered = True
+            except Exception:  # noqa: BLE001 — not remembered, so the next run sends it again
+                traceback.print_exc()
+        if delivered:
+            state["rajini_seen"] = sorted(rj_seen | set(new_rj))
+        state["rajini_status"] = rajini.status_line(rj_ctx)
+        if rj_ctx.get("city_err"):
+            print("[BookMyShow city pages]", rj_ctx["city_err"], file=sys.stderr)
+
     today = now.strftime("%Y-%m-%d")
     if now.hour >= HEARTBEAT_HOUR_SGT and state.get("heartbeat") != today:
-        status = "tickets are OUT (see earlier alerts)" if seen else "no showtimes yet"
-        dbs_line = (f"DBS Sailing: page shows {', '.join(f'“{t}”' for t, h in dbs_now) or 'no registration button'}"
-                    if dbs_now is not None else "DBS Sailing: check failed this run")
-        send_telegram(f"👀 Watch still running.\nDoomsday: {status}\n{dbs_line}\n"
-                      f"Sites OK: {', '.join(ok_sites) or 'none!'}")
+        lines = ["👀 Watch still running."]
+        if WATCH_RAJINI:
+            lines.append(html.escape(rajini.status_line(rj_ctx)) if rj_ctx is not None
+                         else "Rajini watch: BookMyShow check failed this run")
+        if WATCH_DOOMSDAY:
+            lines.append(f"Doomsday: {'tickets are OUT (see earlier alerts)' if seen else 'no showtimes yet'}")
+        if WATCH_DBS:
+            lines.append(f"DBS Sailing: page shows {', '.join(f'“{t}”' for t, h in dbs_now) or 'no button'}"
+                         if dbs_now is not None else "DBS Sailing: check failed this run")
+        lines.append(f"Sites OK: {', '.join(ok_sites) or 'none!'}")
+        send_telegram("\n".join(lines))
         state["heartbeat"] = today
 
     state["seen"] = sorted(seen)
