@@ -12,15 +12,11 @@
     "Shaw"
   ],
   "failures": {
-    "DBS Sailing": 0,
-    "GV": 0,
-    "Shaw": 0
+    "BookMyShow": 1
   },
   "heartbeat": "2026-12-06",
   "other_failures": {
-    "DBS Sailing": 0,
-    "GV": 0,
-    "Shaw": 0
+    "BookMyShow": 1
   },
   "seen": [
     "gv:cinema:1395:GV Bedok",
