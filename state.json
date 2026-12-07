@@ -14,11 +14,11 @@
     "Shaw"
   ],
   "failures": {
-    "BookMyShow": 405
+    "BookMyShow": 406
   },
   "heartbeat": "2026-12-07",
   "other_failures": {
-    "BookMyShow": 405
+    "BookMyShow": 406
   },
   "seen": [
     "gv:cinema:1395:GV Bedok",
